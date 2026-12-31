@@ -1,5 +1,5 @@
 
-name: Build CIVORA Android APK
+name: Build PLIXWAVE Android APK
 
 on:
   workflow_dispatch:
@@ -18,33 +18,30 @@ jobs:
       - name: Download repository
         uses: actions/checkout@v4
 
-      - name: Extract CIVORA project
-        run: unzip -q civora.zip -d .
-
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
 
-      - name: Generate Android platform files
-        working-directory: civora
-        run: flutter create --platforms=android --project-name civora .
+      - name: Prepare Flutter project
+        run: |
+          flutter create --platforms=android --project-name plixwave .
+          mkdir -p lib assets
+          cp main.dart lib/main.dart
+          cp app_config.json assets/app_config.json
 
-      - name: Add Android internet permission
-        working-directory: civora
+      - name: Add internet permission
         run: |
           sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
 
       - name: Install dependencies
-        working-directory: civora
         run: flutter pub get
 
-      - name: Build Android APK
-        working-directory: civora
+      - name: Build PLIXWAVE APK
         run: flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: CIVORA-Android
-          path: civora/build/app/outputs/flutter-apk/app-release.apk
+          name: PLIXWAVE-Android
+          path: build/app/outputs/flutter-apk/app-release.apk
