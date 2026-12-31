@@ -522,3 +522,322 @@ class _WelcomeFeature extends StatelessWidget {
     );
   }
 }
+
+class AuthScreen extends StatefulWidget {
+  final bool initialSignup;
+  const AuthScreen({super.key, this.initialSignup = false});
+
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  final email = TextEditingController();
+  final password = TextEditingController();
+  final username = TextEditingController();
+  bool signup = false;
+  bool busy = false;
+  bool showPassword = false;
+  String error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    signup = widget.initialSignup;
+  }
+
+  @override
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    username.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    if (email.text.trim().isEmpty || password.text.isEmpty) {
+      setState(() => error = 'Enter your email address and password.');
+      return;
+    }
+    if (signup && username.text.trim().isEmpty) {
+      setState(() => error = 'Choose a username to continue.');
+      return;
+    }
+
+    setState(() {
+      busy = true;
+      error = '';
+    });
+
+    try {
+      if (signup) {
+        final res = await supa.auth.signUp(
+          email: email.text.trim(),
+          password: password.text,
+        );
+
+        if (res.session != null && res.user != null) {
+          await supa.from('profiles').upsert({
+            'id': res.user!.id,
+            'username': username.text.trim(),
+            'full_name': '',
+          });
+        }
+
+        if (mounted && res.session == null) {
+          setState(() {
+            error =
+                'Your account has been created. Check your email for the verification link, then return here to sign in.';
+          });
+        }
+      } else {
+        final auth = await supa.auth.signInWithPassword(
+          email: email.text.trim(),
+          password: password.text,
+        );
+        final user = auth.user;
+        if (user != null) {
+          final existing = await supa
+              .from('profiles')
+              .select('id')
+              .eq('id', user.id)
+              .maybeSingle();
+          if (existing == null) {
+            await supa.from('profiles').insert({
+              'id': user.id,
+              'username': email.text.trim().split('@').first,
+              'full_name': '',
+            });
+          }
+        }
+      }
+    } on AuthException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => error = 'Something went wrong: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> forgot() async {
+    final controller = TextEditingController(text: email.text.trim());
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Reset password'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(labelText: 'Email address'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Send link'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (chosen == null || chosen.isEmpty) return;
+    try {
+      await supa.auth.resetPasswordForEmail(chosen);
+      if (mounted) {
+        msg(context, 'Password reset email requested. Check your inbox and spam folder.');
+      }
+    } catch (e) {
+      if (mounted) msg(context, 'Could not send reset link: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Stack(
+        children: [
+          const Positioned.fill(child: _WaveBackdrop()),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 14, 24, 28),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          onPressed: () => Navigator.maybePop(context),
+                          icon: const Icon(Icons.arrow_back_rounded),
+                          tooltip: 'Back',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      const Center(child: _BrandMark(size: 65)),
+                      const SizedBox(height: 17),
+                      Text(
+                        signup ? 'Join PlixWave' : 'Welcome back',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.manrope(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        signup
+                            ? 'Create your account and find your wave.'
+                            : 'Sign in and pick up where you left off.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: pwMuted, fontSize: 13),
+                      ),
+                      const SizedBox(height: 30),
+                      if (signup) ...[
+                        TextField(
+                          controller: username,
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'Username',
+                            hintText: 'Choose a username',
+                            prefixIcon: Icon(Icons.alternate_email_rounded),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      TextField(
+                        controller: email,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: 'Email address',
+                          hintText: 'you@example.com',
+                          prefixIcon: Icon(Icons.mail_outline_rounded),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: password,
+                        obscureText: !showPassword,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => busy ? null : submit(),
+                        decoration: InputDecoration(
+                          labelText: 'Password',
+                          prefixIcon: const Icon(Icons.lock_outline_rounded),
+                          suffixIcon: IconButton(
+                            onPressed: () =>
+                                setState(() => showPassword = !showPassword),
+                            icon: Icon(
+                              showPassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (error.isNotEmpty) ...[
+                        const SizedBox(height: 15),
+                        Container(
+                          padding: const EdgeInsets.all(13),
+                          decoration: BoxDecoration(
+                            color: const Color(0xff542d39).withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(
+                              color: const Color(0xffa84b60).withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: Text(
+                            error,
+                            style: const TextStyle(
+                              color: Color(0xffffb9c5),
+                              fontSize: 12,
+                              height: 1.45,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 22),
+                      FilledButton(
+                        onPressed: busy ? null : submit,
+                        child: Text(
+                          busy
+                              ? 'Please wait…'
+                              : signup
+                                  ? 'Create account'
+                                  : 'Sign in securely',
+                        ),
+                      ),
+                      if (!signup)
+                        Align(
+                          alignment: Alignment.center,
+                          child: TextButton(
+                            onPressed: busy ? null : forgot,
+                            child: const Text('Forgot password?'),
+                          ),
+                        ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: const [
+                          Expanded(child: Divider()),
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              'OR',
+                              style: TextStyle(
+                                color: pwMuted,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          Expanded(child: Divider()),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: busy
+                            ? null
+                            : () => setState(() {
+                                  signup = !signup;
+                                  error = '';
+                                }),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: pwText,
+                          minimumSize: const Size(double.infinity, 52),
+                          side: const BorderSide(color: pwBorder),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                        ),
+                        child: Text(
+                          signup
+                              ? 'Already have an account? Sign in'
+                              : 'New to PlixWave? Create account',
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      const Text(
+                        'By continuing, you agree to use PlixWave responsibly and respect other members.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Color(0xff718198),
+                          fontSize: 10,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
