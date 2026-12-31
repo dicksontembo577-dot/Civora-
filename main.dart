@@ -50,14 +50,50 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() {busy=true; error='';});
     try {
       if (signup) {
-        final res=await supa.auth.signUp(email: email.text.trim(), password: password.text);
-        final uid=res.user?.id;
-        if(uid!=null) {
-          await supa.from('profiles').upsert({'id':uid,'username':username.text.trim().isEmpty?email.text.split('@').first:username.text.trim(),'full_name':''});
+        final res = await supa.auth.signUp(
+          email: email.text.trim(),
+          password: password.text,
+        );
+        // With email confirmation enabled, Supabase returns no session yet.
+        // Do not write to profiles until the user is authenticated.
+        if (res.session != null && res.user != null) {
+          final chosenUsername = username.text.trim().isEmpty
+              ? email.text.trim().split('@').first
+              : username.text.trim();
+          await supa.from('profiles').upsert({
+            'id': res.user!.id,
+            'username': chosenUsername,
+            'full_name': '',
+          });
         }
-        if(mounted && res.session==null) setState(()=>error='Account created. Check your email to verify, then sign in.');
+        if (mounted && res.session == null) {
+          setState(() => error =
+              'Account created. Check your email to verify, then sign in.');
+        }
       } else {
-        await supa.auth.signInWithPassword(email:email.text.trim(),password:password.text);
+        final auth = await supa.auth.signInWithPassword(
+          email: email.text.trim(),
+          password: password.text,
+        );
+        // Create a profile after sign-in if the signup trigger did not create it.
+        final user = auth.user;
+        if (user != null) {
+          final existing = await supa
+              .from('profiles')
+              .select('id')
+              .eq('id', user.id)
+              .maybeSingle();
+          if (existing == null) {
+            final chosenUsername = username.text.trim().isEmpty
+                ? email.text.trim().split('@').first
+                : username.text.trim();
+            await supa.from('profiles').insert({
+              'id': user.id,
+              'username': chosenUsername,
+              'full_name': '',
+            });
+          }
+        }
       }
     } on AuthException catch(e) { if(mounted) setState(()=>error=e.message); }
       catch(e) { if(mounted) setState(()=>error=e.toString()); }
