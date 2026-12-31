@@ -1,271 +1,249 @@
-
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+const String supabaseUrl =
+    'https://pqqzgtuvesgaqhhirwry.supabase.co';
+
+const String supabaseKey =
+    'sb_publishable_bejARWDYnmpk8jIwCEUDog_MDhP6cKi';
+
+final supabase = Supabase.instance.client;
+
+const Color navy = Color(0xFF111827);
+const Color blue = Color(0xFF2563EB);
+const Color teal = Color(0xFF14B8A6);
+const Color background = Color(0xFFF8FAFC);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Supabase.initialize(
-    url: 'https://pqqzgtuvesgaqhhirwry.supabase.co',
-    anonKey: 'sb_publishable_bejARWDYnmpk8jIwCEUDog_MDhP6cKi'
+    url: supabaseUrl,
+    publishableKey: supabaseKey,
   );
 
-  runApp(const CivoraApp());
+  runApp(const PlixWaveApp());
 }
 
-const Color civoraNavy = Color(0xFF101C35);
-const Color civoraBlue = Color(0xFF2563EB);
-const Color civoraBackground = Color(0xFFF4F6FA);
-
-class CivoraApp extends StatelessWidget {
-  const CivoraApp({super.key});
+class PlixWaveApp extends StatelessWidget {
+  const PlixWaveApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'CIVORA',
       debugShowCheckedModeBanner: false,
+      title: 'PLIXWAVE',
       theme: ThemeData(
         useMaterial3: true,
+        scaffoldBackgroundColor: background,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: civoraBlue,
-          primary: civoraBlue,
+          seedColor: blue,
+          primary: blue,
+          secondary: teal,
+          surface: Colors.white,
         ),
-        scaffoldBackgroundColor: civoraBackground,
-        fontFamily: 'Roboto',
+        textTheme: GoogleFonts.interTextTheme(),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: background,
+          foregroundColor: navy,
+          elevation: 0,
+        ),
       ),
       home: const AuthGate(),
     );
   }
 }
 
-// Checks whether the user is logged in.
+// AUTHENTICATION
+
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final client = Supabase.instance.client;
-
     return StreamBuilder<AuthState>(
-      stream: client.auth.onAuthStateChange,
+      stream: supabase.auth.onAuthStateChange,
       builder: (context, snapshot) {
-        final session =
-            snapshot.data?.session ?? client.auth.currentSession;
-
-        if (session != null) {
-          return const CivoraHome();
+        if (supabase.auth.currentSession != null ||
+            snapshot.data?.session != null) {
+          return const MainNavigation();
         }
-
-        return const AuthScreen();
+        return const LoginPage();
       },
     );
   }
 }
 
-// Login and registration screen.
-class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
 
   @override
-  State<AuthScreen> createState() => _AuthScreenState();
+  State<LoginPage> createState() => _LoginPageState();
 }
 
-class _AuthScreenState extends State<AuthScreen> {
+class _LoginPageState extends State<LoginPage> {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
+  final nameController = TextEditingController();
 
-  bool isLogin = true;
-  bool isLoading = false;
-  String message = '';
+  bool isRegistering = false;
+  bool loading = false;
+
+  Future<void> authenticate() async {
+    if (emailController.text.trim().isEmpty ||
+        passwordController.text.isEmpty) {
+      showMessage('Enter your email and password.');
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      if (isRegistering) {
+        await supabase.auth.signUp(
+          email: emailController.text.trim(),
+          password: passwordController.text,
+          data: {
+            'full_name': nameController.text.trim(),
+          },
+        );
+
+        showMessage(
+          'Account created. Check your email if verification is required.',
+        );
+      } else {
+        await supabase.auth.signInWithPassword(
+          email: emailController.text.trim(),
+          password: passwordController.text,
+        );
+      }
+    } on AuthException catch (e) {
+      showMessage(e.message);
+    } catch (e) {
+      showMessage('Something went wrong. Please try again.');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
 
   @override
   void dispose() {
     emailController.dispose();
     passwordController.dispose();
+    nameController.dispose();
     super.dispose();
-  }
-
-  Future<void> submit() async {
-    final email = emailController.text.trim();
-    final password = passwordController.text;
-
-    if (email.isEmpty || password.isEmpty) {
-      setState(() {
-        message = 'Please enter your email and password.';
-      });
-      return;
-    }
-
-    if (password.length < 6) {
-      setState(() {
-        message = 'Your password must have at least 6 characters.';
-      });
-      return;
-    }
-
-    setState(() {
-      isLoading = true;
-      message = '';
-    });
-
-    try {
-      final auth = Supabase.instance.client.auth;
-
-      if (isLogin) {
-        await auth.signInWithPassword(
-          email: email,
-          password: password,
-        );
-      } else {
-        final response = await auth.signUp(
-          email: email,
-          password: password,
-        );
-
-        if (mounted && response.session == null) {
-          setState(() {
-            message =
-                'Account created. Please check your email to confirm your account.';
-          });
-        }
-      }
-    } on AuthException catch (error) {
-      if (mounted) {
-        setState(() {
-          message = error.message;
-        });
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          message = 'Something went wrong. Please try again.';
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7FB),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(26),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.forum_rounded,
-                  size: 65,
-                  color: Color(0xFF173B70),
+                Container(
+                  height: 66,
+                  width: 66,
+                  decoration: BoxDecoration(
+                    color: blue,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Icon(
+                    Icons.waves_rounded,
+                    color: Colors.white,
+                    size: 38,
+                  ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 25),
                 const Text(
-                  'CIVORA',
+                  'PLIXWAVE',
                   style: TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF173B70),
-                    letterSpacing: 2,
+                    fontSize: 29,
+                    fontWeight: FontWeight.w900,
+                    color: navy,
+                    letterSpacing: 1.2,
                   ),
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Where Ideas Become Influence.',
-                  textAlign: TextAlign.center,
+                  'Connect. Discover. Learn. Grow.',
                   style: TextStyle(
-                    fontSize: 14,
                     color: Colors.black54,
+                    fontSize: 15,
                   ),
                 ),
-                const SizedBox(height: 35),
+                const SizedBox(height: 38),
                 Text(
-                  isLogin ? 'Welcome Back' : 'Create Your Account',
+                  isRegistering ? 'Create your account' : 'Welcome back',
                   style: const TextStyle(
                     fontSize: 23,
                     fontWeight: FontWeight.bold,
+                    color: navy,
                   ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 20),
+                if (isRegistering) ...[
+                  TextField(
+                    controller: nameController,
+                    decoration: inputDecoration('Full name'),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 TextField(
                   controller: emailController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(
-                    labelText: 'Email address',
-                    prefixIcon: const Icon(Icons.email_outlined),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
+                  decoration: inputDecoration('Email address'),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 TextField(
                   controller: passwordController,
                   obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
+                  decoration: inputDecoration('Password'),
                 ),
-                const SizedBox(height: 16),
-                if (message.isNotEmpty)
-                  Text(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.red,
-                      fontSize: 13,
-                    ),
-                  ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: isLoading ? null : submit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF173B70),
-                      foregroundColor: Colors.white,
+                  height: 53,
+                  child: FilledButton(
+                    onPressed: loading ? null : authenticate,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: blue,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: isLoading
+                    child: loading
                         ? const CircularProgressIndicator(
                             color: Colors.white,
                           )
                         : Text(
-                            isLogin ? 'LOG IN' : 'CREATE ACCOUNT',
+                            isRegistering ? 'Create account' : 'Sign in',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                   ),
                 ),
                 const SizedBox(height: 18),
-                TextButton(
-                  onPressed: isLoading
-                      ? null
-                      : () {
-                          setState(() {
-                            isLogin = !isLogin;
-                            message = '';
-                          });
-                        },
-                  child: Text(
-                    isLogin
-                        ? "Don't have an account? Sign up"
-                        : 'Already have an account? Log in',
-                    style: const TextStyle(
-                      color: Color(0xFF173B70),
+                Center(
+                  child: TextButton(
+                    onPressed: () {
+                      setState(() => isRegistering = !isRegistering);
+                    },
+                    child: Text(
+                      isRegistering
+                          ? 'Already have an account? Sign in'
+                          : 'New to PLIXWAVE? Create an account',
                     ),
                   ),
                 ),
@@ -278,172 +256,73 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 }
 
-// Main CIVORA home screen.
-class CivoraHome extends StatefulWidget {
-  const CivoraHome({super.key});
-
-  @override
-  State<CivoraHome> createState() => _CivoraHomeState();
+InputDecoration inputDecoration(String label) {
+  return InputDecoration(
+    labelText: label,
+    filled: true,
+    fillColor: Colors.white,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide.none,
+    ),
+  );
 }
 
-class _CivoraHomeState extends State<CivoraHome> {
+// MAIN NAVIGATION
+
+class MainNavigation extends StatefulWidget {
+  const MainNavigation({super.key});
+
+  @override
+  State<MainNavigation> createState() => _MainNavigationState();
+}
+
+class _MainNavigationState extends State<MainNavigation> {
   int selectedIndex = 0;
 
-  final List<Map<String, dynamic>> posts = [
-    {
-      'name': 'CIVORA Community',
-      'initial': 'C',
-      'category': 'Public Discussion',
-      'time': '2 hours ago',
-      'text':
-          'Welcome to CIVORA — Where Ideas Become Influence. '
-          'A space for meaningful conversations, shared knowledge, '
-          'and ideas that can shape our communities.',
-      'likes': 24,
-      'comments': 8,
-    },
-    {
-      'name': 'Community Voices',
-      'initial': 'V',
-      'category': 'Community Issues',
-      'time': '4 hours ago',
-      'text':
-          'What is one issue in your community that deserves more '
-          'attention, and what practical solution would you propose?',
-      'likes': 16,
-      'comments': 12,
-    },
-    {
-      'name': 'Ideas & Society',
-      'initial': 'I',
-      'category': 'Ideas',
-      'time': 'Yesterday',
-      'text':
-          'Progress begins when people are willing to exchange ideas '
-          'and challenge assumptions respectfully.',
-      'likes': 31,
-      'comments': 6,
-    },
+  final pages = const [
+    HomePage(),
+    ExplorePage(),
+    CreatePostPage(),
+    CommunitiesPage(),
+    ProfilePage(),
   ];
-
-  final List<bool> likedPosts = [false, false, false];
-
-  void addPost(String text) {
-    setState(() {
-      posts.insert(0, {
-        'name': 'Your Profile',
-        'initial': 'Y',
-        'category': 'Public Discussion',
-        'time': 'Just now',
-        'text': text,
-        'likes': 0,
-        'comments': 0,
-      });
-      likedPosts.insert(0, false);
-      selectedIndex = 0;
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      FeedScreen(
-        posts: posts,
-        likedPosts: likedPosts,
-        onLike: (index) {
-          setState(() {
-            likedPosts[index] = !likedPosts[index];
-            posts[index]['likes'] += likedPosts[index] ? 1 : -1;
-          });
-        },
-      ),
-      const ExploreScreen(),
-      CreateScreen(onPost: addPost),
-      const CommunitiesScreen(),
-      const ProfileScreen(),
-    ];
-
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: civoraNavy,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Center(
-                child: Text(
-                  'C',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 25,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Text(
-              'CIVORA',
-              style: TextStyle(
-                color: civoraNavy,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.5,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.notifications_none),
-            color: civoraNavy,
-          ),
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.search),
-            color: civoraNavy,
-          ),
-        ],
+      body: IndexedStack(
+        index: selectedIndex,
+        children: pages,
       ),
-      body: pages[selectedIndex],
       bottomNavigationBar: NavigationBar(
-        backgroundColor: Colors.white,
         selectedIndex: selectedIndex,
         onDestinationSelected: (index) {
-          setState(() {
-            selectedIndex = index;
-          });
+          setState(() => selectedIndex = index);
         },
+        backgroundColor: Colors.white,
+        indicatorColor: blue.withValues(alpha: 0.12),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
+            selectedIcon: Icon(Icons.home, color: blue),
             label: 'Home',
           ),
           NavigationDestination(
             icon: Icon(Icons.explore_outlined),
-            selectedIcon: Icon(Icons.explore),
             label: 'Explore',
           ),
           NavigationDestination(
             icon: Icon(Icons.add_circle_outline),
-            selectedIcon: Icon(Icons.add_circle),
+            selectedIcon: Icon(Icons.add_circle, color: blue),
             label: 'Create',
           ),
           NavigationDestination(
             icon: Icon(Icons.groups_outlined),
-            selectedIcon: Icon(Icons.groups),
             label: 'Communities',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
             label: 'Profile',
           ),
         ],
@@ -452,91 +331,292 @@ class _CivoraHomeState extends State<CivoraHome> {
   }
 }
 
-class FeedScreen extends StatelessWidget {
-  final List<Map<String, dynamic>> posts;
-  final List<bool> likedPosts;
-  final Function(int) onLike;
+// HOME AND SOCIAL FEED
 
-  const FeedScreen({
-    super.key,
-    required this.posts,
-    required this.likedPosts,
-    required this.onLike,
-  });
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  bool growMode = false;
+
+  Future<List<Map<String, dynamic>>> loadPosts() async {
+    final result = await supabase
+        .from('posts')
+        .select('id, author_id, content, post_type, created_at')
+        .order('created_at', ascending: false)
+        .limit(50);
+
+    return List<Map<String, dynamic>>.from(result);
+  }
+
+  Future<void> refresh() async {
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: civoraNavy,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Where Ideas Become Influence.',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              SizedBox(height: 8),
-              Text(
-                'Share ideas. Build knowledge. Shape society.',
-                style: TextStyle(color: Colors.white70),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        const Text(
-          'Public Conversations',
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'PLIXWAVE',
           style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: civoraNavy,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1,
+            color: navy,
           ),
         ),
-        const SizedBox(height: 12),
-        ...List.generate(posts.length, (index) {
-          return PostCard(
-            post: posts[index],
-            liked: likedPosts[index],
-            onLike: () => onLike(index),
-          );
-        }),
-      ],
+        actions: [
+          IconButton(
+            onPressed: () {},
+            icon: const Icon(Icons.notifications_none),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: modeButton(
+                    'VIBE',
+                    Icons.play_circle_outline,
+                    !growMode,
+                    () => setState(() => growMode = false),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: modeButton(
+                    'GROW',
+                    Icons.lightbulb_outline,
+                    growMode,
+                    () => setState(() => growMode = true),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Row(
+              children: [
+                Text(
+                  growMode ? 'Learn something today' : 'Your world, live',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 17,
+                    color: navy,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  onPressed: refresh,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: loadPosts(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState ==
+                    ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(),
+                  );
+                }
+
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'We could not load the feed.\n${snapshot.error}',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  );
+                }
+
+                final posts = snapshot.data ?? [];
+
+                if (posts.isEmpty) {
+                  return const EmptyFeed();
+                }
+
+                return RefreshIndicator(
+                  onRefresh: refresh,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 20),
+                    itemCount: posts.length,
+                    itemBuilder: (context, index) {
+                      return PostCard(post: posts[index]);
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class PostCard extends StatelessWidget {
-  final Map<String, dynamic> post;
-  final bool liked;
-  final VoidCallback onLike;
+Widget modeButton(
+  String label,
+  IconData icon,
+  bool active,
+  VoidCallback onTap,
+) {
+  return GestureDetector(
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(
+        color: active ? blue : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: active ? blue : Colors.black12,
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            icon,
+            color: active ? Colors.white : navy,
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: TextStyle(
+              color: active ? Colors.white : navy,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
 
-  const PostCard({
-    super.key,
-    required this.post,
-    required this.liked,
-    required this.onLike,
-  });
+class EmptyFeed extends StatelessWidget {
+  const EmptyFeed({super.key});
 
   @override
   Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.waves_rounded,
+              size: 65,
+              color: blue,
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'Your PLIXWAVE starts here.',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+                color: navy,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Be among the first to share an idea, '
+              'a story or something worth learning.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.black54),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// POST CARD, REACTIONS AND COMMENTS
+
+class PostCard extends StatefulWidget {
+  final Map<String, dynamic> post;
+
+  const PostCard({super.key, required this.post});
+
+  @override
+  State<PostCard> createState() => _PostCardState();
+}
+
+class _PostCardState extends State<PostCard> {
+  bool liked = false;
+  bool busy = false;
+
+  Future<void> toggleLike() async {
+    final user = supabase.auth.currentUser;
+    if (user == null || busy) return;
+
+    setState(() => busy = true);
+
+    try {
+      final existing = await supabase
+          .from('reactions')
+          .select('id')
+          .eq('post_id', widget.post['id'])
+          .eq('user_id', user.id)
+          .limit(1);
+
+      if (existing.isNotEmpty) {
+        await supabase
+            .from('reactions')
+            .delete()
+            .eq('post_id', widget.post['id'])
+            .eq('user_id', user.id);
+        liked = false;
+      } else {
+        await supabase.from('reactions').insert({
+          'post_id': widget.post['id'],
+          'user_id': user.id,
+          'reaction_type': 'like',
+        });
+        liked = true;
+      }
+
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update reaction: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final author = (widget.post['author_id'] ?? '').toString();
+    final content = (widget.post['content'] ?? '').toString();
+
     return Card(
       color: Colors.white,
       elevation: 0,
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.fromLTRB(14, 5, 14, 12),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE5EAF2)),
+        borderRadius: BorderRadius.circular(17),
+        side: const BorderSide(color: Color(0xFFEAEFF4)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -545,30 +625,30 @@ class PostCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  backgroundColor: civoraNavy,
-                  child: Text(
-                    post['initial'],
-                    style: const TextStyle(color: Colors.white),
-                  ),
+                const CircleAvatar(
+                  backgroundColor: Color(0xFFE5EDFF),
+                  child: Icon(Icons.person, color: blue),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        post['name'],
-                        style: const TextStyle(
+                      const Text(
+                        'PLIXWAVE MEMBER',
+                        style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: civoraNavy,
+                          color: navy,
+                          fontSize: 12,
                         ),
                       ),
                       Text(
-                        '${post['category']} • ${post['time']}',
+                        author.length > 12
+                            ? '${author.substring(0, 8)}...'
+                            : author,
                         style: const TextStyle(
-                          color: Colors.grey,
-                          fontSize: 12,
+                          color: Colors.black45,
+                          fontSize: 11,
                         ),
                       ),
                     ],
@@ -579,44 +659,41 @@ class PostCard extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              post['text'],
+              content,
               style: const TextStyle(
                 fontSize: 15,
                 height: 1.5,
+                color: navy,
               ),
             ),
             const Divider(height: 28),
             Row(
               children: [
-                InkWell(
-                  onTap: onLike,
-                  child: Row(
-                    children: [
-                      Icon(
-                        liked
-                            ? Icons.thumb_up
-                            : Icons.thumb_up_outlined,
-                        color: liked ? civoraBlue : Colors.grey,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 6),
-                      Text('${post['likes']}'),
-                    ],
+                TextButton.icon(
+                  onPressed: toggleLike,
+                  icon: Icon(
+                    liked ? Icons.favorite : Icons.favorite_border,
+                    color: liked ? Colors.red : navy,
                   ),
+                  label: const Text('Like'),
                 ),
-                const SizedBox(width: 24),
-                const Icon(
-                  Icons.comment_outlined,
-                  color: Colors.grey,
-                  size: 20,
-                ),
-                const SizedBox(width: 6),
-                Text('${post['comments']}'),
                 const Spacer(),
-                const Icon(
-                  Icons.share_outlined,
-                  color: Colors.grey,
-                  size: 20,
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => CommentsPage(
+                          postId: widget.post['id'],
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(
+                    Icons.chat_bubble_outline,
+                    color: navy,
+                  ),
+                  label: const Text('Comment'),
                 ),
               ],
             ),
@@ -627,107 +704,57 @@ class PostCard extends StatelessWidget {
   }
 }
 
-class ExploreScreen extends StatelessWidget {
-  const ExploreScreen({super.key});
+// CREATE POST
+
+class CreatePostPage extends StatefulWidget {
+  const CreatePostPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Text(
-          'Explore CIVORA',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            color: civoraNavy,
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text('Discover ideas, discussions, and public knowledge.'),
-        const SizedBox(height: 20),
-        TextField(
-          decoration: InputDecoration(
-            hintText: 'Search CIVORA...',
-            prefixIcon: const Icon(Icons.search),
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none,
-            ),
-          ),
-        ),
-        const SizedBox(height: 24),
-        const Text(
-          'Explore Topics',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-          ),
-        ),
-        const SizedBox(height: 12),
-        const TopicTile(
-          icon: Icons.account_balance,
-          title: 'Politics & Governance',
-        ),
-        const TopicTile(
-          icon: Icons.school,
-          title: 'Education & Knowledge',
-        ),
-        const TopicTile(
-          icon: Icons.people,
-          title: 'Community Development',
-        ),
-        const TopicTile(
-          icon: Icons.lightbulb_outline,
-          title: 'Ideas & Innovation',
-        ),
-        const TopicTile(
-          icon: Icons.public,
-          title: 'Society & Culture',
-        ),
-      ],
-    );
+  State<CreatePostPage> createState() => _CreatePostPageState();
+}
+
+class _CreatePostPageState extends State<CreatePostPage> {
+  final controller = TextEditingController();
+  bool posting = false;
+
+  Future<void> publish() async {
+    final user = supabase.auth.currentUser;
+
+    if (user == null) return;
+
+    if (controller.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Write something first.')),
+      );
+      return;
+    }
+
+    setState(() => posting = true);
+
+    try {
+      await supabase.from('posts').insert({
+        'author_id': user.id,
+        'content': controller.text.trim(),
+        'post_type': 'text',
+      });
+
+      controller.clear();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Your post has been published.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Post could not be published: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => posting = false);
+    }
   }
-}
-
-class TopicTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-
-  const TopicTile({
-    super.key,
-    required this.icon,
-    required this.title,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: Colors.white,
-      elevation: 0,
-      child: ListTile(
-        leading: Icon(icon, color: civoraBlue),
-        title: Text(title),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-        onTap: () {},
-      ),
-    );
-  }
-}
-
-class CreateScreen extends StatefulWidget {
-  final Function(String) onPost;
-
-  const CreateScreen({super.key, required this.onPost});
-
-  @override
-  State<CreateScreen> createState() => _CreateScreenState();
-}
-
-class _CreateScreenState extends State<CreateScreen> {
-  final TextEditingController controller = TextEditingController();
 
   @override
   void dispose() {
@@ -737,51 +764,153 @@ class _CreateScreenState extends State<CreateScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Create a Discussion',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: civoraNavy,
-            ),
-          ),
-          const SizedBox(height: 20),
-          TextField(
-            controller: controller,
-            maxLines: 7,
-            decoration: InputDecoration(
-              hintText: 'Share an idea with the CIVORA community...',
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide.none,
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Create a post',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          children: [
+            TextField(
+              controller: controller,
+              maxLines: 8,
+              decoration: InputDecoration(
+                hintText: 'What would you like to share with the world?',
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () {
-                final text = controller.text.trim();
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: FilledButton.icon(
+                onPressed: posting ? null : publish,
+                icon: const Icon(Icons.send),
+                label: Text(posting ? 'Publishing...' : 'Publish'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
-                if (text.isNotEmpty) {
-                  widget.onPost(text);
-                  controller.clear();
+// COMMENTS
+
+class CommentsPage extends StatefulWidget {
+  final dynamic postId;
+
+  const CommentsPage({super.key, required this.postId});
+
+  @override
+  State<CommentsPage> createState() => _CommentsPageState();
+}
+
+class _CommentsPageState extends State<CommentsPage> {
+  final controller = TextEditingController();
+
+  Future<List<Map<String, dynamic>>> loadComments() async {
+    final result = await supabase
+        .from('comments')
+        .select('id, author_id, content, created_at')
+        .eq('post_id', widget.postId)
+        .order('created_at');
+
+    return List<Map<String, dynamic>>.from(result);
+  }
+
+  Future<void> sendComment() async {
+    final user = supabase.auth.currentUser;
+    if (user == null || controller.text.trim().isEmpty) return;
+
+    try {
+      await supabase.from('comments').insert({
+        'post_id': widget.postId,
+        'author_id': user.id,
+        'content': controller.text.trim(),
+      });
+
+      controller.clear();
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Comment failed: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Comments')),
+      body: Column(
+        children: [
+          Expanded(
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: loadComments(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
                 }
+
+                if (snapshot.hasError) {
+                  return Center(child: Text('Could not load comments: ${snapshot.error}'));
+                }
+
+                final comments = snapshot.data ?? [];
+
+                if (comments.isEmpty) {
+                  return const Center(child: Text('No comments yet.'));
+                }
+
+                return ListView.builder(
+                  itemCount: comments.length,
+                  itemBuilder: (context, index) {
+                    final comment = comments[index];
+                    return ListTile(
+                      leading: const CircleAvatar(
+                        child: Icon(Icons.person),
+                      ),
+                      title: Text(
+                        (comment['author_id'] ?? 'Member').toString(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(comment['content'] ?? ''),
+                    );
+                  },
+                );
               },
-              icon: const Icon(Icons.send),
-              label: const Text('Publish Discussion'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: civoraBlue,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.all(16),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: controller,
+                      decoration: inputDecoration('Write a comment'),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: sendComment,
+                    icon: const Icon(Icons.send, color: blue),
+                  ),
+                ],
               ),
             ),
           ),
@@ -791,168 +920,203 @@ class _CreateScreenState extends State<CreateScreen> {
   }
 }
 
-class CommunitiesScreen extends StatelessWidget {
-  const CommunitiesScreen({super.key});
+// EXPLORE
+
+class ExplorePage extends StatelessWidget {
+  const ExplorePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Text(
-          'Communities',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            color: civoraNavy,
+    final topics = [
+      ('Trending conversations', Icons.trending_up),
+      ('Learning and skills', Icons.school_outlined),
+      ('Business and ideas', Icons.business_center_outlined),
+      ('Technology and innovation', Icons.memory),
+      ('Culture and entertainment', Icons.movie_outlined),
+      ('Global communities', Icons.public),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Discover',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextField(
+            decoration: inputDecoration('Search PLIXWAVE'),
           ),
-        ),
-        const SizedBox(height: 8),
-        const Text('Connect with people who share your interests.'),
-        const SizedBox(height: 20),
-        const CommunityTile(
-          icon: Icons.account_balance,
-          name: 'Governance & Public Affairs',
-          members: 'Public discussions on governance',
-        ),
-        const CommunityTile(
-          icon: Icons.school,
-          name: 'Education Forum',
-          members: 'Ideas about education and learning',
-        ),
-        const CommunityTile(
-          icon: Icons.people,
-          name: 'Community Builders',
-          members: 'Local issues and solutions',
-        ),
-        const CommunityTile(
-          icon: Icons.lightbulb,
-          name: 'Innovation Hub',
-          members: 'New ideas and creative thinking',
-        ),
-      ],
-    );
-  }
-}
-
-class CommunityTile extends StatelessWidget {
-  final IconData icon;
-  final String name;
-  final String members;
-
-  const CommunityTile({
-    super.key,
-    required this.icon,
-    required this.name,
-    required this.members,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: Colors.white,
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: const Color(0xFFE8EEFF),
-          child: Icon(icon, color: civoraBlue),
-        ),
-        title: Text(
-          name,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Text(members),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-        onTap: () {},
+          const SizedBox(height: 20),
+          const Text(
+            'Explore the world',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: navy,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ...topics.map(
+            (topic) => Card(
+              elevation: 0,
+              color: Colors.white,
+              child: ListTile(
+                leading: Icon(topic.$2, color: blue),
+                title: Text(topic.$1),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 15),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+// COMMUNITIES
+
+class CommunitiesPage extends StatelessWidget {
+  const CommunitiesPage({super.key});
+
+  Future<List<Map<String, dynamic>>> loadCommunities() async {
+    final result = await supabase
+        .from('communities')
+        .select('id, name, description, created_at')
+        .order('created_at', ascending: false);
+
+    return List<Map<String, dynamic>>.from(result);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const SizedBox(height: 20),
-        const CircleAvatar(
-          radius: 45,
-          backgroundColor: civoraNavy,
-          child: Icon(
-            Icons.person,
-            color: Colors.white,
-            size: 50,
-          ),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Communities',
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        const SizedBox(height: 16),
-        const Center(
-          child: Text(
-            'Your Profile',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: civoraNavy,
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        const Center(
-          child: Text(
-            'Share ideas. Build influence.',
-            style: TextStyle(color: Colors.grey),
-          ),
-        ),
-        const SizedBox(height: 28),
-        const ProfileOption(
-          icon: Icons.edit,
-          title: 'Edit Profile',
-        ),
-        const ProfileOption(
-          icon: Icons.article_outlined,
-          title: 'My Discussions',
-        ),
-        const ProfileOption(
-          icon: Icons.bookmark_outline,
-          title: 'Saved Posts',
-        ),
-        const ProfileOption(
-          icon: Icons.settings_outlined,
-          title: 'Settings',
-        ),
-        const ProfileOption(
-          icon: Icons.help_outline,
-          title: 'Help & Support',
-        ),
-      ],
+      ),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: loadCommunities(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Text('Could not load communities: ${snapshot.error}'),
+            );
+          }
+
+          final communities = snapshot.data ?? [];
+
+          if (communities.isEmpty) {
+            return const Center(
+              child: Text('Your communities will appear here.'),
+            );
+          }
+
+          return ListView.builder(
+            itemCount: communities.length,
+            itemBuilder: (context, index) {
+              final community = communities[index];
+
+              return ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFE5EDFF),
+                  child: Icon(Icons.groups, color: blue),
+                ),
+                title: Text(community['name'] ?? 'Community'),
+                subtitle: Text(
+                  community['description'] ?? '',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }
 
-class ProfileOption extends StatelessWidget {
-  final IconData icon;
-  final String title;
+// PROFILE
 
-  const ProfileOption({
-    super.key,
-    required this.icon,
-    required this.title,
-  });
+class ProfilePage extends StatelessWidget {
+  const ProfilePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      color: Colors.white,
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ListTile(
-        leading: Icon(icon, color: civoraBlue),
-        title: Text(title),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-        onTap: () {},
+    final user = supabase.auth.currentUser;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Your profile',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        actions: [
+          IconButton(
+            onPressed: () async {
+              await supabase.auth.signOut();
+            },
+            icon: const Icon(Icons.logout),
+            tooltip: 'Sign out',
+          ),
+        ],
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(25),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const CircleAvatar(
+                radius: 42,
+                backgroundColor: Color(0xFFE5EDFF),
+                child: Icon(
+                  Icons.person,
+                  size: 45,
+                  color: blue,
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Text(
+                'PLIXWAVE MEMBER',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: navy,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                user?.email ?? 'No account information',
+                style: const TextStyle(color: Colors.black54),
+              ),
+              const SizedBox(height: 25),
+              const Text(
+                'Your profile, posts and personal activity '
+                'will grow here as we develop PLIXWAVE.',
+                textAlign: TextAlign.center,
+                style: TextStyle(height: 1.5),
+              ),
+              const SizedBox(height: 25),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await supabase.auth.signOut();
+                },
+                icon: const Icon(Icons.logout),
+                label: const Text('Sign out'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
