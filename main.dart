@@ -1471,3 +1471,170 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 }
+
+class TopicScreen extends StatefulWidget {
+  final String topic;
+  final String description;
+  final IconData icon;
+
+  const TopicScreen({
+    super.key,
+    required this.topic,
+    required this.description,
+    required this.icon,
+  });
+
+  @override
+  State<TopicScreen> createState() => _TopicScreenState();
+}
+
+class _TopicScreenState extends State<TopicScreen> {
+  Future<List<Map<String, dynamic>>> load() => supa
+      .from('posts')
+      .select('id,author_id,content,post_type,created_at')
+      .order('created_at', ascending: false)
+      .limit(50);
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(widget.topic)),
+        body: Column(
+          children: [
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+              padding: const EdgeInsets.all(17),
+              decoration: BoxDecoration(
+                color: pwSurface,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: pwBorder),
+              ),
+              child: Row(
+                children: [
+                  Icon(widget.icon, size: 35, color: pwTeal),
+                  const SizedBox(width: 13),
+                  Expanded(child: Text(widget.description)),
+                ],
+              ),
+            ),
+            Expanded(
+              child: FutureBuilder<List<Map<String, dynamic>>>(
+                future: load(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(color: pwTeal),
+                    );
+                  }
+                  if (snapshot.hasError) return waitOrError(snapshot);
+                  final rows = snapshot.data ?? [];
+                  return rows.isEmpty
+                      ? Center(
+                          child: Text(
+                            'No ${widget.topic} posts yet. Be the first to share.',
+                          ),
+                        )
+                      : ListView(
+                          children: rows.map((p) => PostCard(post: p)).toList(),
+                        );
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class EditProfileScreen extends StatefulWidget {
+  const EditProfileScreen({super.key});
+
+  @override
+  State<EditProfileScreen> createState() => _EditProfileScreenState();
+}
+
+class _EditProfileScreenState extends State<EditProfileScreen> {
+  final username = TextEditingController();
+  final full = TextEditingController();
+  final bio = TextEditingController();
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void dispose() {
+    username.dispose();
+    full.dispose();
+    bio.dispose();
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    try {
+      final profile = await supa
+          .from('profiles')
+          .select('username,full_name,bio')
+          .eq('id', supa.auth.currentUser!.id)
+          .maybeSingle();
+      if (profile != null) {
+        username.text = profile['username'] ?? '';
+        full.text = profile['full_name'] ?? '';
+        bio.text = profile['bio'] ?? '';
+      }
+    } catch (_) {}
+    if (mounted) setState(() => loading = false);
+  }
+
+  Future<void> save() async {
+    try {
+      await supa.from('profiles').upsert({
+        'id': supa.auth.currentUser!.id,
+        'username': username.text.trim(),
+        'full_name': full.text.trim(),
+        'bio': bio.text.trim(),
+      });
+      if (mounted) {
+        msg(context, 'Profile saved.');
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) msg(context, 'Save failed: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Edit profile')),
+        body: loading
+            ? const Center(child: CircularProgressIndicator(color: pwTeal))
+            : ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  TextField(
+                    controller: username,
+                    decoration: const InputDecoration(labelText: 'Username'),
+                  ),
+                  const SizedBox(height: 13),
+                  TextField(
+                    controller: full,
+                    decoration: const InputDecoration(labelText: 'Full name'),
+                  ),
+                  const SizedBox(height: 13),
+                  TextField(
+                    controller: bio,
+                    minLines: 3,
+                    maxLines: 5,
+                    decoration: const InputDecoration(labelText: 'Bio'),
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton(
+                    onPressed: save,
+                    child: const Text('Save profile'),
+                  ),
+                ],
+              ),
+      );
+}
