@@ -1027,3 +1027,203 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       );
 }
+
+class CreateScreen extends StatefulWidget {
+  const CreateScreen({super.key});
+
+  @override
+  State<CreateScreen> createState() => _CreateScreenState();
+}
+
+class _CreateScreenState extends State<CreateScreen> {
+  final text = TextEditingController();
+  bool busy = false;
+  String type = 'discussion';
+
+  @override
+  void dispose() {
+    text.dispose();
+    super.dispose();
+  }
+
+  Future<void> publish() async {
+    if (text.text.trim().isEmpty) {
+      msg(context, 'Write something first.');
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      await supa.from('posts').insert({
+        'author_id': supa.auth.currentUser!.id,
+        'content': text.text.trim(),
+        'post_type': type,
+      });
+      text.clear();
+      if (mounted) msg(context, 'Your post was published!');
+    } catch (e) {
+      if (mounted) msg(context, 'Publishing failed: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          sectionTitle(
+            'Create something',
+            subtitle: 'Share an idea with the PlixWave community.',
+          ),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(15),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.auto_awesome, color: pwTeal),
+                      SizedBox(width: 9),
+                      Text(
+                        'YOUR CREATIVE SPACE',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 11,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    value: type,
+                    decoration: const InputDecoration(labelText: 'Post type'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'discussion',
+                        child: Text('Discussion'),
+                      ),
+                      DropdownMenuItem(value: 'article', child: Text('Article')),
+                      DropdownMenuItem(value: 'poll', child: Text('Poll')),
+                      DropdownMenuItem(
+                        value: 'civic_report',
+                        child: Text('Civic report'),
+                      ),
+                    ],
+                    onChanged: (v) => setState(() => type = v!),
+                  ),
+                  const SizedBox(height: 13),
+                  TextField(
+                    controller: text,
+                    minLines: 6,
+                    maxLines: 12,
+                    decoration: const InputDecoration(
+                      hintText: 'What would you like to share?',
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                  FilledButton.icon(
+                    onPressed: busy ? null : publish,
+                    icon: const Icon(Icons.send_rounded),
+                    label: Text(busy ? 'Publishing…' : 'Publish'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.movie_creation_outlined, color: pwTeal),
+              title: Text('Video Creator Studio'),
+              subtitle: Text(
+                'Advanced video editing tools are planned for a later build stage.',
+              ),
+              trailing: Icon(Icons.lock_outline, color: pwMuted),
+            ),
+          ),
+        ],
+      );
+}
+
+class DiscoverScreen extends StatelessWidget {
+  const DiscoverScreen({super.key});
+
+  static const cats = [
+    ('Technology', 'Innovation, digital life and ideas', Icons.memory),
+    ('Education', 'Skills, learning and study', Icons.school),
+    ('Business', 'Entrepreneurship and opportunities', Icons.business_center),
+    ('World', 'Global affairs and culture', Icons.public),
+    ('Science', 'Research and discoveries', Icons.science),
+    ('Creativity', 'Art, design and expression', Icons.palette),
+  ];
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        children: [
+          sectionTitle(
+            'Explore the world',
+            subtitle: 'Discover ideas, interests and communities.',
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                childAspectRatio: 1.12,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+              ),
+              itemCount: cats.length,
+              itemBuilder: (context, i) {
+                final item = cats[i];
+                return InkWell(
+                  borderRadius: BorderRadius.circular(19),
+                  onTap: () => openPage(
+                    context,
+                    TopicScreen(
+                      topic: item.$1,
+                      description: item.$2,
+                      icon: item.$3,
+                    ),
+                  ),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(item.$3, size: 34, color: pwTeal),
+                          const SizedBox(height: 12),
+                          Text(
+                            item.$1,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            item.$2,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: pwMuted,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      );
+}
