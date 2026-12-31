@@ -763,7 +763,13 @@ class _AuthScreenState extends State<AuthScreen> {
                       ],
                       const SizedBox(height: 22),
                       FilledButton(
-                        onPressed: busy ? null : submit,
+onPressed: busy
+    ? null
+    : () {
+        msg(context, 'Sign-in button tapped.');
+        submit();
+      },
+                    
                         child: Text(
                           busy
                               ? 'Please wait…'
