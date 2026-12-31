@@ -134,12 +134,154 @@ class DiscoverScreen extends StatelessWidget{const DiscoverScreen({super.key});
 class TopicScreen extends StatefulWidget{final String topic,description;final IconData icon;const TopicScreen({super.key,required this.topic,required this.description,required this.icon});@override State<TopicScreen> createState()=>_TopicScreenState();}
 class _TopicScreenState extends State<TopicScreen>{Future<List<Map<String,dynamic>>> load()=>supa.from('posts').select('id,author_id,content,post_type,created_at').order('created_at',ascending:false).limit(50);@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.topic)),body:Column(children:[Container(width:double.infinity,padding:const EdgeInsets.all(18),child:Row(children:[Icon(widget.icon,size:36),const SizedBox(width:12),Expanded(child:Text(widget.description))])),Expanded(child:FutureBuilder<List<Map<String,dynamic>>>(future:load(),builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return waitOrError(s);final rows=s.data??[];return rows.isEmpty?Center(child:Text('No ${widget.topic} posts yet. Be the first to share.')):ListView(children:rows.map((p)=>PostCard(post:p)).toList());}))]));}
 
-class CommunitiesScreen extends StatelessWidget{const CommunitiesScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(body:FutureBuilder<List<Map<String,dynamic>>>(future:supa.from('communities').select('id,name,description,created_at').order('created_at',ascending:false),builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return waitOrError(s);final list=s.data??[];return ListView(children:[sectionTitle('Communities',subtitle:'Find people around shared interests.'),if(list.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('No communities yet. Community creation will be enabled after the schema setup.')), ...list.map((x)=>ListTile(leading:const CircleAvatar(child:Icon(Icons.groups)),title:Text(x['name']??'Community'),subtitle:Text(x['description']??''),onTap:()=>openPage(context,DetailScreen(title:x['name']??'Community',description:x['description']??'Community space')))]);}));}
+class CommunitiesScreen extends StatelessWidget {
+  const CommunitiesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: supa
+            .from('communities')
+            .select('id,name,description,created_at')
+            .order('created_at', ascending: false),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) return waitOrError(snapshot);
+
+          final communities = snapshot.data ?? [];
+          return ListView(
+            children: [
+              sectionTitle(
+                'Communities',
+                subtitle: 'Find people around shared interests.',
+              ),
+              if (communities.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text(
+                    'No communities yet. Community creation will be enabled after the schema setup.',
+                  ),
+                ),
+              ...communities.map(
+                (community) => ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.groups),
+                  ),
+                  title: Text(community['name']?.toString() ?? 'Community'),
+                  subtitle: Text(
+                    community['description']?.toString() ?? '',
+                  ),
+                  onTap: () => openPage(
+                    context,
+                    DetailScreen(
+                      title: community['name']?.toString() ?? 'Community',
+                      description:
+                          community['description']?.toString() ??
+                          'Community space',
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 class ProfileScreen extends StatelessWidget{const ProfileScreen({super.key});@override Widget build(BuildContext context){final user=supa.auth.currentUser;return ListView(children:[sectionTitle('Your profile'),const SizedBox(height:8),const Center(child:CircleAvatar(radius:44,child:Icon(Icons.person,size:44))),Center(child:Text(user?.email??'Member',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold))),const SizedBox(height:16),ListTile(leading:const Icon(Icons.edit),title:const Text('Edit profile'),onTap:()=>openPage(context,const EditProfileScreen())),ListTile(leading:const Icon(Icons.bookmark_border),title:const Text('Knowledge Vault'),onTap:()=>openPage(context,const VaultScreen())),ListTile(leading:const Icon(Icons.settings),title:const Text('Settings & security'),onTap:()=>openPage(context,const SettingsScreen()))]);}}
 class EditProfileScreen extends StatefulWidget{const EditProfileScreen({super.key});@override State<EditProfileScreen> createState()=>_EditProfileScreenState();}
 class _EditProfileScreenState extends State<EditProfileScreen>{final username=TextEditingController(),full=TextEditingController(),bio=TextEditingController();bool loading=true;@override void initState(){super.initState();load();}Future<void> load()async{try{final p=await supa.from('profiles').select('username,full_name,bio').eq('id',supa.auth.currentUser!.id).maybeSingle();if(p!=null){username.text=p['username']??'';full.text=p['full_name']??'';bio.text=p['bio']??'';}}catch(_){}if(mounted)setState(()=>loading=false);}Future<void> save()async{try{await supa.from('profiles').upsert({'id':supa.auth.currentUser!.id,'username':username.text.trim(),'full_name':full.text.trim(),'bio':bio.text.trim()});if(mounted){msg(context,'Profile saved.');Navigator.pop(context);}}catch(e){if(mounted)msg(context,'Save failed: $e');}}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Edit profile')),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[TextField(controller:username,decoration:const InputDecoration(labelText:'Username')),TextField(controller:full,decoration:const InputDecoration(labelText:'Full name')),TextField(controller:bio,minLines:3,maxLines:5,decoration:const InputDecoration(labelText:'Bio')),const SizedBox(height:16),FilledButton(onPressed:save,child:const Text('Save profile'))]));}
 
-class SettingsScreen extends StatelessWidget{const SettingsScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Settings')),body:ListView(children:[sectionTitle('Account & preferences'),ListTile(leading:const Icon(Icons.person_outline),title:const Text('Account'),onTap:()=>openPage(context,const DetailScreen(title:'Account',description:'Your signed-in email: ${supa.auth.currentUser?.email??''}'))),ListTile(leading:const Icon(Icons.lock_outline),title:const Text('Security'),subtitle:const Text('Password reset and account protection'),onTap:()=>openPage(context,const SecurityScreen())),ListTile(leading:const Icon(Icons.notifications),title:const Text('Notifications'),onTap:()=>openPage(context,const NotificationsScreen())),ListTile(leading:const Icon(Icons.privacy_tip_outlined),title:const Text('Privacy'),onTap:()=>openPage(context,const DetailScreen(title:'Privacy',description:'Privacy controls are being connected to backend policies.'))),ListTile(leading:const Icon(Icons.language),title:const Text('Language'),onTap:()=>openPage(context,const DetailScreen(title:'Language',description:'English is currently selected. Additional languages will be added.'))),ListTile(leading:const Icon(Icons.help_outline),title:const Text('Help & support'),onTap:()=>openPage(context,const DetailScreen(title:'Help & support',description:'Contact support: support@plixwave.example'))),ListTile(leading:const Icon(Icons.logout,color:Colors.red),title:const Text('Sign out',style:TextStyle(color:Colors.red)),onTap:()async{await supa.auth.signOut();})]));}
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final email = supa.auth.currentUser?.email ?? 'No email available';
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: ListView(
+        children: [
+          sectionTitle('Account & preferences'),
+          ListTile(
+            leading: const Icon(Icons.person_outline),
+            title: const Text('Account'),
+            subtitle: Text(email),
+            onTap: () => openPage(
+              context,
+              DetailScreen(
+                title: 'Account',
+                description: 'Your signed-in email: $email',
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.lock_outline),
+            title: const Text('Security'),
+            subtitle: const Text('Password reset and account protection'),
+            onTap: () => openPage(context, const SecurityScreen()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.notifications),
+            title: const Text('Notifications'),
+            onTap: () => openPage(context, const NotificationsScreen()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: const Text('Privacy'),
+            onTap: () => openPage(
+              context,
+              const DetailScreen(
+                title: 'Privacy',
+                description:
+                    'Privacy controls are being connected to backend policies.',
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.language),
+            title: const Text('Language'),
+            onTap: () => openPage(
+              context,
+              const DetailScreen(
+                title: 'Language',
+                description: 'English is currently selected. Additional languages will be added.',
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.help_outline),
+            title: const Text('Help & support'),
+            onTap: () => openPage(
+              context,
+              const DetailScreen(
+                title: 'Help & support',
+                description: 'Contact support: support@plixwave.example',
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.logout, color: Colors.red),
+            title: const Text(
+              'Sign out',
+              style: TextStyle(color: Colors.red),
+            ),
+            onTap: () async {
+              await supa.auth.signOut();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class SecurityScreen extends StatelessWidget{const SecurityScreen({super.key});Future<void> reset(BuildContext context)async{try{await supa.auth.resetPasswordForEmail(supa.auth.currentUser!.email!);if(context.mounted)msg(context,'Password reset email sent.');}catch(e){if(context.mounted)msg(context,'Request failed: $e');}}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Security')),body:ListView(children:[sectionTitle('Security controls'),ListTile(leading:const Icon(Icons.email_outlined),title:const Text('Send password reset email'),subtitle:Text(supa.auth.currentUser?.email??''),onTap:()=>reset(context)),const ListTile(leading:Icon(Icons.verified_user_outlined),title:Text('Protected by Supabase authentication'),subtitle:Text('Database access is governed by Row Level Security policies.'))]));}
 class NotificationsScreen extends StatelessWidget{const NotificationsScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Notifications')),body:const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('Notifications screen is connected as a destination. Event-driven notification records will be enabled with the notification backend.'))));}
 class MessagesScreen extends StatelessWidget{const MessagesScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Messages')),body:const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('Messaging destination is ready. Direct conversations and real-time message storage require the messaging SQL stage.'))));}
