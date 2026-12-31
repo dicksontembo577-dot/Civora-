@@ -30,6 +30,11 @@ jobs:
         working-directory: civora
         run: flutter create --platforms=android --project-name civora .
 
+      - name: Add Android internet permission
+        working-directory: civora
+        run: |
+          sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
+
       - name: Install dependencies
         working-directory: civora
         run: flutter pub get
