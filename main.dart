@@ -1638,3 +1638,307 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ),
       );
 }
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final email = supa.auth.currentUser?.email ?? 'No email available';
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: ListView(
+        children: [
+          sectionTitle('Account & preferences'),
+          ListTile(
+            leading: const Icon(Icons.person_outline, color: pwTeal),
+            title: const Text('Account'),
+            subtitle: Text(email),
+            onTap: () => openPage(
+              context,
+              DetailScreen(
+                title: 'Account',
+                description: 'Your signed-in email: $email',
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.lock_outline, color: pwTeal),
+            title: const Text('Security'),
+            subtitle: const Text('Password reset and account protection'),
+            onTap: () => openPage(context, const SecurityScreen()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.notifications, color: pwTeal),
+            title: const Text('Notifications'),
+            onTap: () => openPage(context, const NotificationsScreen()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined, color: pwTeal),
+            title: const Text('Privacy'),
+            onTap: () => openPage(
+              context,
+              const DetailScreen(
+                title: 'Privacy',
+                description:
+                    'Privacy controls are being connected to backend policies.',
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.language, color: pwTeal),
+            title: const Text('Language'),
+            onTap: () => openPage(
+              context,
+              const DetailScreen(
+                title: 'Language',
+                description:
+                    'English is currently selected. Additional languages will be added.',
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.help_outline, color: pwTeal),
+            title: const Text('Help & support'),
+            onTap: () => openPage(
+              context,
+              const DetailScreen(
+                title: 'Help & support',
+                description: 'Contact support: support@plixwave.example',
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.logout, color: Colors.red),
+            title: const Text(
+              'Sign out',
+              style: TextStyle(color: Colors.red),
+            ),
+            onTap: () async => supa.auth.signOut(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SecurityScreen extends StatelessWidget {
+  const SecurityScreen({super.key});
+
+  Future<void> reset(BuildContext context) async {
+    try {
+      await supa.auth.resetPasswordForEmail(
+        supa.auth.currentUser!.email!,
+      );
+      if (context.mounted) msg(context, 'Password reset email sent.');
+    } catch (e) {
+      if (context.mounted) msg(context, 'Request failed: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Security')),
+        body: ListView(
+          children: [
+            sectionTitle('Security controls'),
+            ListTile(
+              leading: const Icon(Icons.email_outlined, color: pwTeal),
+              title: const Text('Send password reset email'),
+              subtitle: Text(supa.auth.currentUser?.email ?? ''),
+              onTap: () => reset(context),
+            ),
+            const ListTile(
+              leading: Icon(Icons.verified_user_outlined, color: pwTeal),
+              title: Text('Protected by Supabase authentication'),
+              subtitle: Text(
+                'Database access is governed by Row Level Security policies.',
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class NotificationsScreen extends StatelessWidget {
+  const NotificationsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Notifications')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Notifications screen is connected as a destination. Event-driven notification records will be enabled with the notification backend.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: pwMuted, height: 1.5),
+            ),
+          ),
+        ),
+      );
+}
+
+class MessagesScreen extends StatelessWidget {
+  const MessagesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Messages')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Messaging destination is ready. Direct conversations and real-time message storage require the messaging SQL stage.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: pwMuted, height: 1.5),
+            ),
+          ),
+        ),
+      );
+}
+
+class VaultScreen extends StatelessWidget {
+  const VaultScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Knowledge Vault')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Your saved knowledge space. Saving and folder management will be enabled with the vault backend.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: pwMuted, height: 1.5),
+            ),
+          ),
+        ),
+      );
+}
+
+class CommentsScreen extends StatefulWidget {
+  final String postId;
+  const CommentsScreen({super.key, required this.postId});
+
+  @override
+  State<CommentsScreen> createState() => _CommentsScreenState();
+}
+
+class _CommentsScreenState extends State<CommentsScreen> {
+  final text = TextEditingController();
+
+  Future<List<Map<String, dynamic>>> load() => supa
+      .from('comments')
+      .select('id,author_id,content,created_at')
+      .eq('post_id', widget.postId)
+      .order('created_at');
+
+  Future<void> send() async {
+    if (text.text.trim().isEmpty) return;
+    try {
+      await supa.from('comments').insert({
+        'post_id': widget.postId,
+        'author_id': supa.auth.currentUser!.id,
+        'content': text.text.trim(),
+      });
+      text.clear();
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) msg(context, 'Comment failed: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Comments')),
+        body: Column(
+          children: [
+            Expanded(
+              child: FutureBuilder<List<Map<String, dynamic>>>(
+                future: load(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(color: pwTeal),
+                    );
+                  }
+                  if (snapshot.hasError) return waitOrError(snapshot);
+                  final comments = snapshot.data ?? [];
+                  return comments.isEmpty
+                      ? const Center(child: Text('No comments yet.'))
+                      : ListView(
+                          children: comments
+                              .map(
+                                (item) => ListTile(
+                                  leading: const CircleAvatar(
+                                    backgroundColor: pwElevated,
+                                    child: Icon(Icons.person, color: pwTeal),
+                                  ),
+                                  title: Text(item['content'] ?? ''),
+                                  subtitle: const Text('PLIXWAVE MEMBER'),
+                                ),
+                              )
+                              .toList(),
+                        );
+                },
+              ),
+            ),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: text,
+                        decoration: const InputDecoration(
+                          hintText: 'Write a comment',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      onPressed: send,
+                      icon: const Icon(Icons.send_rounded, color: pwTeal),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class DetailScreen extends StatelessWidget {
+  final String title;
+  final String description;
+
+  const DetailScreen({
+    super.key,
+    required this.title,
+    required this.description,
+  });
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(title)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              description,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 16, height: 1.5),
+            ),
+          ),
+        ),
+      );
+}
