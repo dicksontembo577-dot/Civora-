@@ -1,0 +1,14 @@
+{
+  "name": "My App",
+  "primaryColor": "#2563EB",
+  "rtl": false,
+  "welcomeText": "Welcome to your new app",
+  "screens": [
+    { "id": "home", "title": "Home" },
+    { "id": "about", "title": "About" }
+  ],
+  "items": [
+    { "title": "First item", "subtitle": "Describe it here" },
+    { "title": "Second item", "subtitle": "Add as many as you like" }
+  ]
+}
