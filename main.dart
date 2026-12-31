@@ -1,28 +1,25 @@
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-const String supabaseUrl =
-    'https://pqqzgtuvesgaqhhirwry.supabase.co';
-
-const String supabaseKey =
+const supabaseUrl = 'https://pqqzgtuvesgaqhhirwry.supabase.co';
+const supabaseKey =
     'sb_publishable_bejARWDYnmpk8jIwCEUDog_MDhP6cKi';
 
 final supabase = Supabase.instance.client;
 
-const Color navy = Color(0xFF111827);
-const Color blue = Color(0xFF2563EB);
-const Color teal = Color(0xFF14B8A6);
-const Color background = Color(0xFFF8FAFC);
+const navy = Color(0xFF111827);
+const blue = Color(0xFF2563EB);
+const teal = Color(0xFF14B8A6);
+const background = Color(0xFFF5F7FB);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
   await Supabase.initialize(
     url: supabaseUrl,
     publishableKey: supabaseKey,
   );
-
   runApp(const PlixWaveApp());
 }
 
@@ -41,18 +38,38 @@ class PlixWaveApp extends StatelessWidget {
           seedColor: blue,
           primary: blue,
           secondary: teal,
-          surface: Colors.white,
         ),
-        textTheme: GoogleFonts.interTextTheme(),
+        textTheme: GoogleFonts.manropeTextTheme(
+          ThemeData.light().textTheme,
+        ),
         appBarTheme: const AppBarTheme(
           backgroundColor: background,
           foregroundColor: navy,
           elevation: 0,
+          centerTitle: false,
         ),
       ),
       home: const AuthGate(),
     );
   }
+}
+
+InputDecoration fieldDecoration(String label) {
+  return InputDecoration(
+    labelText: label,
+    filled: true,
+    fillColor: Colors.white,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide.none,
+    ),
+  );
+}
+
+void message(BuildContext context, String text) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(text)),
+  );
 }
 
 // AUTHENTICATION
@@ -83,61 +100,55 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final emailController = TextEditingController();
-  final passwordController = TextEditingController();
-  final nameController = TextEditingController();
+  final email = TextEditingController();
+  final password = TextEditingController();
+  final fullName = TextEditingController();
 
-  bool isRegistering = false;
+  bool registering = false;
   bool loading = false;
 
   Future<void> authenticate() async {
-    if (emailController.text.trim().isEmpty ||
-        passwordController.text.isEmpty) {
-      showMessage('Enter your email and password.');
+    if (email.text.trim().isEmpty || password.text.isEmpty) {
+      message(context, 'Enter your email and password.');
       return;
     }
 
     setState(() => loading = true);
 
     try {
-      if (isRegistering) {
+      if (registering) {
         await supabase.auth.signUp(
-          email: emailController.text.trim(),
-          password: passwordController.text,
-          data: {
-            'full_name': nameController.text.trim(),
-          },
+          email: email.text.trim(),
+          password: password.text,
+          data: {'full_name': fullName.text.trim()},
         );
 
-        showMessage(
-          'Account created. Check your email if verification is required.',
-        );
+        if (mounted) {
+          message(
+            context,
+            'Account created. Check your email if verification is required.',
+          );
+        }
       } else {
         await supabase.auth.signInWithPassword(
-          email: emailController.text.trim(),
-          password: passwordController.text,
+          email: email.text.trim(),
+          password: password.text,
         );
       }
     } on AuthException catch (e) {
-      showMessage(e.message);
+      if (mounted) message(context, e.message);
     } catch (e) {
-      showMessage('Something went wrong. Please try again.');
+      if (mounted) message(context, 'Unable to complete your request.');
     } finally {
       if (mounted) setState(() => loading = false);
     }
   }
 
-  void showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
-  }
-
   @override
   void dispose() {
-    emailController.dispose();
-    passwordController.dispose();
-    nameController.dispose();
+    email.dispose();
+    password.dispose();
+    fullName.dispose();
     super.dispose();
   }
 
@@ -147,16 +158,18 @@ class _LoginPageState extends State<LoginPage> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(26),
+            padding: const EdgeInsets.all(28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  height: 66,
-                  width: 66,
+                  width: 64,
+                  height: 64,
                   decoration: BoxDecoration(
-                    color: blue,
-                    borderRadius: BorderRadius.circular(20),
+                    gradient: const LinearGradient(
+                      colors: [blue, teal],
+                    ),
+                    borderRadius: BorderRadius.circular(19),
                   ),
                   child: const Icon(
                     Icons.waves_rounded,
@@ -164,56 +177,56 @@ class _LoginPageState extends State<LoginPage> {
                     size: 38,
                   ),
                 ),
-                const SizedBox(height: 25),
+                const SizedBox(height: 22),
                 const Text(
                   'PLIXWAVE',
                   style: TextStyle(
-                    fontSize: 29,
+                    fontSize: 30,
                     fontWeight: FontWeight.w900,
+                    letterSpacing: 1.5,
                     color: navy,
-                    letterSpacing: 1.2,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 7),
                 const Text(
                   'Connect. Discover. Learn. Grow.',
                   style: TextStyle(
-                    color: Colors.black54,
                     fontSize: 15,
+                    color: Colors.black54,
                   ),
                 ),
-                const SizedBox(height: 38),
+                const SizedBox(height: 42),
                 Text(
-                  isRegistering ? 'Create your account' : 'Welcome back',
+                  registering ? 'Join the world.' : 'Welcome back.',
                   style: const TextStyle(
-                    fontSize: 23,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 25,
+                    fontWeight: FontWeight.w800,
                     color: navy,
                   ),
                 ),
-                const SizedBox(height: 20),
-                if (isRegistering) ...[
+                const SizedBox(height: 23),
+                if (registering) ...[
                   TextField(
-                    controller: nameController,
-                    decoration: inputDecoration('Full name'),
+                    controller: fullName,
+                    decoration: fieldDecoration('Full name'),
                   ),
                   const SizedBox(height: 14),
                 ],
                 TextField(
-                  controller: emailController,
+                  controller: email,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: inputDecoration('Email address'),
+                  decoration: fieldDecoration('Email address'),
                 ),
                 const SizedBox(height: 14),
                 TextField(
-                  controller: passwordController,
+                  controller: password,
                   obscureText: true,
-                  decoration: inputDecoration('Password'),
+                  decoration: fieldDecoration('Password'),
                 ),
                 const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
-                  height: 53,
+                  height: 54,
                   child: FilledButton(
                     onPressed: loading ? null : authenticate,
                     style: FilledButton.styleFrom(
@@ -227,22 +240,22 @@ class _LoginPageState extends State<LoginPage> {
                             color: Colors.white,
                           )
                         : Text(
-                            isRegistering ? 'Create account' : 'Sign in',
+                            registering ? 'Create account' : 'Sign in',
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 15),
                 Center(
                   child: TextButton(
                     onPressed: () {
-                      setState(() => isRegistering = !isRegistering);
+                      setState(() => registering = !registering);
                     },
                     child: Text(
-                      isRegistering
-                          ? 'Already have an account? Sign in'
+                      registering
+                          ? 'Already registered? Sign in'
                           : 'New to PLIXWAVE? Create an account',
                     ),
                   ),
@@ -256,18 +269,6 @@ class _LoginPageState extends State<LoginPage> {
   }
 }
 
-InputDecoration inputDecoration(String label) {
-  return InputDecoration(
-    labelText: label,
-    filled: true,
-    fillColor: Colors.white,
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide.none,
-    ),
-  );
-}
-
 // MAIN NAVIGATION
 
 class MainNavigation extends StatefulWidget {
@@ -278,7 +279,7 @@ class MainNavigation extends StatefulWidget {
 }
 
 class _MainNavigationState extends State<MainNavigation> {
-  int selectedIndex = 0;
+  int selected = 0;
 
   final pages = const [
     HomePage(),
@@ -292,13 +293,13 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
-        index: selectedIndex,
+        index: selected,
         children: pages,
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() => selectedIndex = index);
+        selectedIndex: selected,
+        onDestinationSelected: (value) {
+          setState(() => selected = value);
         },
         backgroundColor: Colors.white,
         indicatorColor: blue.withValues(alpha: 0.12),
@@ -310,7 +311,7 @@ class _MainNavigationState extends State<MainNavigation> {
           ),
           NavigationDestination(
             icon: Icon(Icons.explore_outlined),
-            label: 'Explore',
+            label: 'Discover',
           ),
           NavigationDestination(
             icon: Icon(Icons.add_circle_outline),
@@ -331,7 +332,7 @@ class _MainNavigationState extends State<MainNavigation> {
   }
 }
 
-// HOME AND SOCIAL FEED
+// HOME FEED
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -353,10 +354,6 @@ class _HomePageState extends State<HomePage> {
     return List<Map<String, dynamic>>.from(result);
   }
 
-  Future<void> refresh() async {
-    setState(() {});
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -365,21 +362,23 @@ class _HomePageState extends State<HomePage> {
           'PLIXWAVE',
           style: TextStyle(
             fontWeight: FontWeight.w900,
-            letterSpacing: 1,
-            color: navy,
+            letterSpacing: 1.3,
           ),
         ),
         actions: [
           IconButton(
             onPressed: () {},
-            icon: const Icon(Icons.notifications_none),
+            icon: const Icon(Icons.notifications_none_rounded),
           ),
         ],
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 10,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -390,33 +389,33 @@ class _HomePageState extends State<HomePage> {
                     () => setState(() => growMode = false),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: modeButton(
                     'GROW',
                     Icons.lightbulb_outline,
                     growMode,
                     () => setState(() => growMode = true),
-                  ),
+                ),
                 ),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
+            padding: const EdgeInsets.symmetric(horizontal: 19),
             child: Row(
               children: [
                 Text(
-                  growMode ? 'Learn something today' : 'Your world, live',
+                  growMode ? 'Ideas that move you forward' : 'Your world, live',
                   style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
                     color: navy,
                   ),
                 ),
                 const Spacer(),
                 IconButton(
-                  onPressed: refresh,
+                  onPressed: () => setState(() {}),
                   icon: const Icon(Icons.refresh),
                 ),
               ],
@@ -426,8 +425,7 @@ class _HomePageState extends State<HomePage> {
             child: FutureBuilder<List<Map<String, dynamic>>>(
               future: loadPosts(),
               builder: (context, snapshot) {
-                if (snapshot.connectionState ==
-                    ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
                     child: CircularProgressIndicator(),
                   );
@@ -436,11 +434,8 @@ class _HomePageState extends State<HomePage> {
                 if (snapshot.hasError) {
                   return Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        'We could not load the feed.\n${snapshot.error}',
-                        textAlign: TextAlign.center,
-                      ),
+                      padding: const EdgeInsets.all(20),
+                      child: Text('Could not load feed: ${snapshot.error}'),
                     ),
                   );
                 }
@@ -452,10 +447,12 @@ class _HomePageState extends State<HomePage> {
                 }
 
                 return RefreshIndicator(
-                  onRefresh: refresh,
+                  onRefresh: () async {
+                    setState(() {});
+                  },
                   child: ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 20),
                     itemCount: posts.length,
+                    padding: const EdgeInsets.only(bottom: 20),
                     itemBuilder: (context, index) {
                       return PostCard(post: posts[index]);
                     },
@@ -474,15 +471,15 @@ Widget modeButton(
   String label,
   IconData icon,
   bool active,
-  VoidCallback onTap,
+  VoidCallback action,
 ) {
   return GestureDetector(
-    onTap: onTap,
+    onTap: action,
     child: Container(
       padding: const EdgeInsets.symmetric(vertical: 14),
       decoration: BoxDecoration(
         color: active ? blue : Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(13),
         border: Border.all(
           color: active ? blue : Colors.black12,
         ),
@@ -500,7 +497,7 @@ Widget modeButton(
             label,
             style: TextStyle(
               color: active ? Colors.white : navy,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],
@@ -516,28 +513,27 @@ class EmptyFeed extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(28),
+        padding: const EdgeInsets.all(25),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Icon(
-              Icons.waves_rounded,
-              size: 65,
+              Icons.public_rounded,
+              size: 62,
               color: blue,
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 17),
             const Text(
-              'Your PLIXWAVE starts here.',
+              'Your world starts here.',
               style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
                 color: navy,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 9),
             const Text(
-              'Be among the first to share an idea, '
-              'a story or something worth learning.',
+              'Share an idea, a story or something worth learning.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.black54),
             ),
@@ -548,7 +544,7 @@ class EmptyFeed extends StatelessWidget {
   }
 }
 
-// POST CARD, REACTIONS AND COMMENTS
+// POSTS, LIKES AND COMMENTS
 
 class PostCard extends StatefulWidget {
   final Map<String, dynamic> post;
@@ -595,11 +591,7 @@ class _PostCardState extends State<PostCard> {
 
       if (mounted) setState(() {});
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not update reaction: $e')),
-        );
-      }
+      if (mounted) message(context, 'Reaction failed: $e');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -611,12 +603,12 @@ class _PostCardState extends State<PostCard> {
     final content = (widget.post['content'] ?? '').toString();
 
     return Card(
-      color: Colors.white,
       elevation: 0,
+      color: Colors.white,
       margin: const EdgeInsets.fromLTRB(14, 5, 14, 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(17),
-        side: const BorderSide(color: Color(0xFFEAEFF4)),
+        side: const BorderSide(color: Color(0xFFE8ECF2)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -637,9 +629,9 @@ class _PostCardState extends State<PostCard> {
                       const Text(
                         'PLIXWAVE MEMBER',
                         style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: navy,
+                          fontWeight: FontWeight.w800,
                           fontSize: 12,
+                          color: navy,
                         ),
                       ),
                       Text(
@@ -647,8 +639,8 @@ class _PostCardState extends State<PostCard> {
                             ? '${author.substring(0, 8)}...'
                             : author,
                         style: const TextStyle(
+                          fontSize: 10,
                           color: Colors.black45,
-                          fontSize: 11,
                         ),
                       ),
                     ],
@@ -657,12 +649,12 @@ class _PostCardState extends State<PostCard> {
                 const Icon(Icons.more_horiz),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 17),
             Text(
               content,
               style: const TextStyle(
                 fontSize: 15,
-                height: 1.5,
+                height: 1.6,
                 color: navy,
               ),
             ),
@@ -670,7 +662,7 @@ class _PostCardState extends State<PostCard> {
             Row(
               children: [
                 TextButton.icon(
-                  onPressed: toggleLike,
+                  onPressed: busy ? null : toggleLike,
                   icon: Icon(
                     liked ? Icons.favorite : Icons.favorite_border,
                     color: liked ? Colors.red : navy,
@@ -689,10 +681,7 @@ class _PostCardState extends State<PostCard> {
                       ),
                     );
                   },
-                  icon: const Icon(
-                    Icons.chat_bubble_outline,
-                    color: navy,
-                  ),
+                  icon: const Icon(Icons.chat_bubble_outline, color: navy),
                   label: const Text('Comment'),
                 ),
               ],
@@ -723,9 +712,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
     if (user == null) return;
 
     if (controller.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Write something first.')),
-      );
+      message(context, 'Write something before publishing.');
       return;
     }
 
@@ -735,21 +722,17 @@ class _CreatePostPageState extends State<CreatePostPage> {
       await supabase.from('posts').insert({
         'author_id': user.id,
         'content': controller.text.trim(),
-        'post_type': 'text',
+        'post_type': 'discussion',
       });
 
       controller.clear();
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Your post has been published.')),
-        );
+        message(context, 'Your post has been published!');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Post could not be published: $e')),
-        );
+        message(context, 'Post could not be published: $e');
       }
     } finally {
       if (mounted) setState(() => posting = false);
@@ -768,7 +751,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
       appBar: AppBar(
         title: const Text(
           'Create a post',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: Padding(
@@ -779,7 +762,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
               controller: controller,
               maxLines: 8,
               decoration: InputDecoration(
-                hintText: 'What would you like to share with the world?',
+                hintText: 'What is happening in your world?',
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
@@ -790,8 +773,8 @@ class _CreatePostPageState extends State<CreatePostPage> {
             ),
             const SizedBox(height: 18),
             SizedBox(
+              height: 53,
               width: double.infinity,
-              height: 52,
               child: FilledButton.icon(
                 onPressed: posting ? null : publish,
                 icon: const Icon(Icons.send),
@@ -843,12 +826,14 @@ class _CommentsPageState extends State<CommentsPage> {
       controller.clear();
       if (mounted) setState(() {});
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Comment failed: $e')),
-        );
-      }
+      if (mounted) message(context, 'Comment failed: $e');
     }
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
   }
 
   @override
@@ -862,11 +847,15 @@ class _CommentsPageState extends State<CommentsPage> {
               future: loadComments(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const Center(
+                    child: CircularProgressIndicator(),
+                  );
                 }
 
                 if (snapshot.hasError) {
-                  return Center(child: Text('Could not load comments: ${snapshot.error}'));
+                  return Center(
+                    child: Text('Could not load comments: ${snapshot.error}'),
+                  );
                 }
 
                 final comments = snapshot.data ?? [];
@@ -883,11 +872,7 @@ class _CommentsPageState extends State<CommentsPage> {
                       leading: const CircleAvatar(
                         child: Icon(Icons.person),
                       ),
-                      title: Text(
-                        (comment['author_id'] ?? 'Member').toString(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      title: const Text('PLIXWAVE MEMBER'),
                       subtitle: Text(comment['content'] ?? ''),
                     );
                   },
@@ -903,7 +888,7 @@ class _CommentsPageState extends State<CommentsPage> {
                   Expanded(
                     child: TextField(
                       controller: controller,
-                      decoration: inputDecoration('Write a comment'),
+                      decoration: fieldDecoration('Write a comment'),
                     ),
                   ),
                   IconButton(
@@ -920,53 +905,150 @@ class _CommentsPageState extends State<CommentsPage> {
   }
 }
 
-// EXPLORE
+// VISUAL WORLD DISCOVERY
 
 class ExplorePage extends StatelessWidget {
   const ExplorePage({super.key});
 
+  static const topics = [
+    (
+      'Technology',
+      'Innovation, AI and the digital future',
+      'https://images.unsplash.com/photo-1518770660439-4636190af475?w=900',
+      Icons.memory,
+    ),
+    (
+      'Business',
+      'Ideas, markets and entrepreneurship',
+      'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=900',
+      Icons.business_center,
+    ),
+    (
+      'Education',
+      'Knowledge, skills and opportunities',
+      'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?w=900',
+      Icons.school,
+    ),
+    (
+      'World and culture',
+      'People, places and global stories',
+      'https://images.unsplash.com/photo-1497250681960-ef046c08a56e?w=900',
+      Icons.public,
+    ),
+    (
+      'Science',
+      'Discoveries and new possibilities',
+      'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=900',
+      Icons.science,
+    ),
+    (
+      'Creativity',
+      'Art, entertainment and inspiration',
+      'https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=900',
+      Icons.palette,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final topics = [
-      ('Trending conversations', Icons.trending_up),
-      ('Learning and skills', Icons.school_outlined),
-      ('Business and ideas', Icons.business_center_outlined),
-      ('Technology and innovation', Icons.memory),
-      ('Culture and entertainment', Icons.movie_outlined),
-      ('Global communities', Icons.public),
-    ];
-
     return Scaffold(
       appBar: AppBar(
         title: const Text(
           'Discover',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           TextField(
-            decoration: inputDecoration('Search PLIXWAVE'),
+            decoration: fieldDecoration('Search the world'),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 23),
           const Text(
             'Explore the world',
             style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
               color: navy,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 7),
+          const Text(
+            'Discover ideas, people and subjects shaping our world.',
+            style: TextStyle(color: Colors.black54),
+          ),
+          const SizedBox(height: 19),
           ...topics.map(
-            (topic) => Card(
-              elevation: 0,
-              color: Colors.white,
-              child: ListTile(
-                leading: Icon(topic.$2, color: blue),
-                title: Text(topic.$1),
-                trailing: const Icon(Icons.arrow_forward_ios, size: 15),
+            (topic) => Container(
+              height: 145,
+              margin: const EdgeInsets.only(bottom: 15),
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                color: navy,
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.network(
+                    topic.$3,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stack) {
+                      return Container(
+                        color: navy,
+                        child: const Icon(
+                          Icons.public,
+                          color: Colors.white54,
+                          size: 50,
+                        ),
+                      );
+                    },
+                  ),
+                  Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.centerRight,
+                        end: Alignment.centerLeft,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.05),
+                          Colors.black.withValues(alpha: 0.82),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(topic.$4, color: Colors.white, size: 20),
+                            const SizedBox(width: 9),
+                            Text(
+                              topic.$1,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 19,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          topic.$2,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -996,7 +1078,7 @@ class CommunitiesPage extends StatelessWidget {
       appBar: AppBar(
         title: const Text(
           'Communities',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
@@ -1016,7 +1098,7 @@ class CommunitiesPage extends StatelessWidget {
 
           if (communities.isEmpty) {
             return const Center(
-              child: Text('Your communities will appear here.'),
+              child: Text('Communities will appear here.'),
             );
           }
 
@@ -1031,11 +1113,7 @@ class CommunitiesPage extends StatelessWidget {
                   child: Icon(Icons.groups, color: blue),
                 ),
                 title: Text(community['name'] ?? 'Community'),
-                subtitle: Text(
-                  community['description'] ?? '',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                subtitle: Text(community['description'] ?? ''),
               );
             },
           );
@@ -1058,7 +1136,7 @@ class ProfilePage extends StatelessWidget {
       appBar: AppBar(
         title: const Text(
           'Your profile',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
           IconButton(
@@ -1066,7 +1144,6 @@ class ProfilePage extends StatelessWidget {
               await supabase.auth.signOut();
             },
             icon: const Icon(Icons.logout),
-            tooltip: 'Sign out',
           ),
         ],
       ),
@@ -1077,11 +1154,11 @@ class ProfilePage extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const CircleAvatar(
-                radius: 42,
+                radius: 43,
                 backgroundColor: Color(0xFFE5EDFF),
                 child: Icon(
                   Icons.person,
-                  size: 45,
+                  size: 46,
                   color: blue,
                 ),
               ),
@@ -1089,22 +1166,21 @@ class ProfilePage extends StatelessWidget {
               const Text(
                 'PLIXWAVE MEMBER',
                 style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w900,
                   color: navy,
                 ),
               ),
               const SizedBox(height: 8),
               Text(
-                user?.email ?? 'No account information',
+                user?.email ?? '',
                 style: const TextStyle(color: Colors.black54),
               ),
               const SizedBox(height: 25),
               const Text(
-                'Your profile, posts and personal activity '
-                'will grow here as we develop PLIXWAVE.',
+                'Your profile and personal activity will grow '
+                'as we build the PLIXWAVE experience.',
                 textAlign: TextAlign.center,
-                style: TextStyle(height: 1.5),
               ),
               const SizedBox(height: 25),
               OutlinedButton.icon(
