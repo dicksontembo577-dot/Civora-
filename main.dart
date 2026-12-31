@@ -272,3 +272,253 @@ class _WavePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
+
+class _BrandMark extends StatelessWidget {
+  final double size;
+  const _BrandMark({this.size = 54});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * 0.29),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xff5794ff), pwBlue, Color(0xff1850bc)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: pwBlue.withValues(alpha: 0.32),
+            blurRadius: 28,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+      child: Icon(
+        Icons.waves_rounded,
+        color: Colors.white,
+        size: size * 0.62,
+      ),
+    );
+  }
+}
+
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<AuthState>(
+        stream: supa.auth.onAuthStateChange,
+        builder: (_, snap) {
+          if (supa.auth.currentSession == null) {
+            return const WelcomeScreen();
+          }
+          return const Shell();
+        },
+      );
+}
+
+class WelcomeScreen extends StatelessWidget {
+  const WelcomeScreen({super.key});
+
+  void _go(BuildContext context, {required bool signup}) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => AuthScreen(initialSignup: signup)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Stack(
+        children: [
+          const Positioned.fill(child: _WaveBackdrop()),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(26, 34, 26, 26),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: constraints.maxHeight - 60,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const _BrandMark(size: 48),
+                          const SizedBox(width: 12),
+                          Text(
+                            'PLIXWAVE',
+                            style: GoogleFonts.manrope(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 19,
+                              letterSpacing: 2,
+                            ),
+                          ),
+                          const Spacer(),
+                          const Icon(
+                            Icons.public_rounded,
+                            color: pwMuted,
+                            size: 21,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 70),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: pwTeal.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(
+                            color: pwTeal.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: const Text(
+                          'YOUR WORLD. YOUR WAVE.',
+                          style: TextStyle(
+                            color: pwTeal,
+                            fontSize: 10,
+                            letterSpacing: 1.6,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        'A world of ideas,\\npeople and possibilities.',
+                        style: GoogleFonts.manrope(
+                          fontSize: 36,
+                          height: 1.16,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      const Text(
+                        'Discover conversations, share what matters, '
+                        'build communities and grow with people around '
+                        'the world.',
+                        style: TextStyle(
+                          color: pwMuted,
+                          fontSize: 15,
+                          height: 1.7,
+                        ),
+                      ),
+                      const SizedBox(height: 34),
+                      _WelcomeFeature(
+                        icon: Icons.forum_rounded,
+                        title: 'Connect',
+                        subtitle: 'Meet people and join conversations.',
+                      ),
+                      const SizedBox(height: 17),
+                      _WelcomeFeature(
+                        icon: Icons.lightbulb_rounded,
+                        title: 'Discover',
+                        subtitle: 'Explore ideas, knowledge and creativity.',
+                      ),
+                      const SizedBox(height: 17),
+                      _WelcomeFeature(
+                        icon: Icons.trending_up_rounded,
+                        title: 'Grow',
+                        subtitle: 'Share opportunities and build together.',
+                      ),
+                      const SizedBox(height: 38),
+                      FilledButton(
+                        onPressed: () => _go(context, signup: true),
+                        child: const Text('Create your account'),
+                      ),
+                      const SizedBox(height: 13),
+                      OutlinedButton(
+                        onPressed: () => _go(context, signup: false),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: pwText,
+                          minimumSize: const Size(double.infinity, 54),
+                          side: const BorderSide(color: pwBorder),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                        ),
+                        child: const Text(
+                          'Sign in',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      const Center(
+                        child: Text(
+                          'CONNECT  •  LEARN  •  GROW',
+                          style: TextStyle(
+                            color: Color(0xff65758b),
+                            fontSize: 10,
+                            letterSpacing: 2,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WelcomeFeature extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  const _WelcomeFeature({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 43,
+          height: 43,
+          decoration: BoxDecoration(
+            color: pwBlue.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Icon(icon, color: pwTeal, size: 21),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: const TextStyle(color: pwMuted, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
