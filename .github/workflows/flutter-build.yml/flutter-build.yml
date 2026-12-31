@@ -3,6 +3,12 @@ name: Build CIVORA Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -19,6 +25,10 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+
+      - name: Generate Android platform files
+        working-directory: civora
+        run: flutter create --platforms=android --project-name civora .
 
       - name: Install dependencies
         working-directory: civora
