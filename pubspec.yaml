@@ -1,5 +1,5 @@
 name: flutter_app
-description: A new Flutter project.
+description: PLIXWAVE - A global social and learning platform.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -9,9 +9,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+
   cupertino_icons: ^1.0.6
   supabase_flutter: ^2.18.6
-  
+  google_fonts: ^6.2.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
