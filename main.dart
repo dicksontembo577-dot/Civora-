@@ -841,3 +841,189 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 }
+
+class Shell extends StatefulWidget {
+  const Shell({super.key});
+
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> {
+  int index = 0;
+
+  final pages = const [
+    HomeScreen(),
+    DiscoverScreen(),
+    CreateScreen(),
+    CommunitiesScreen(),
+    ProfileScreen(),
+  ];
+
+  final labels = ['Home', 'Discover', 'Create', 'Communities', 'Profile'];
+  final icons = [
+    Icons.home_rounded,
+    Icons.explore_rounded,
+    Icons.add_box_rounded,
+    Icons.groups_rounded,
+    Icons.person_rounded,
+  ];
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: Row(
+            children: [
+              const _BrandMark(size: 31),
+              const SizedBox(width: 10),
+              Text(
+                'PLIXWAVE',
+                style: GoogleFonts.manrope(
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.4,
+                  fontSize: 17,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            IconButton(
+              tooltip: 'Notifications',
+              icon: const Icon(Icons.notifications_none_rounded),
+              onPressed: () => openPage(context, const NotificationsScreen()),
+            ),
+            IconButton(
+              tooltip: 'Messages',
+              icon: const Icon(Icons.chat_bubble_outline_rounded),
+              onPressed: () => openPage(context, const MessagesScreen()),
+            ),
+            IconButton(
+              tooltip: 'Settings',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () => openPage(context, const SettingsScreen()),
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
+        body: IndexedStack(index: index, children: pages),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: index,
+          onDestinationSelected: (v) => setState(() => index = v),
+          destinations: List.generate(
+            5,
+            (i) => NavigationDestination(
+              icon: Icon(icons[i]),
+              label: labels[i],
+            ),
+          ),
+        ),
+      );
+}
+
+void openPage(BuildContext context, Widget page) {
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+}
+
+void msg(BuildContext context, String message) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(message)),
+  );
+}
+
+Widget sectionTitle(String title, {String? subtitle}) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: GoogleFonts.manrope(
+              fontSize: 23,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: const TextStyle(color: pwMuted, fontSize: 13),
+            ),
+          ],
+        ],
+      ),
+    );
+
+Widget waitOrError(AsyncSnapshot snapshot) => snapshot.hasError
+    ? Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Text('Could not load content. ${snapshot.error}'),
+        ),
+      )
+    : const Center(child: CircularProgressIndicator(color: pwTeal));
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool grow = false;
+
+  Future<List<Map<String, dynamic>>> load() => supa
+      .from('posts')
+      .select('id,author_id,community_id,content,post_type,created_at')
+      .order('created_at', ascending: false)
+      .limit(50);
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+            child: SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(
+                  value: false,
+                  label: Text('VIBE'),
+                  icon: Icon(Icons.play_circle_outline),
+                ),
+                ButtonSegment(
+                  value: true,
+                  label: Text('GROW'),
+                  icon: Icon(Icons.lightbulb_outline),
+                ),
+              ],
+              selected: {grow},
+              onSelectionChanged: (v) => setState(() => grow = v.first),
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: load(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: pwTeal),
+                  );
+                }
+                if (snapshot.hasError) return waitOrError(snapshot);
+                final rows = snapshot.data ?? [];
+                if (rows.isEmpty) return const EmptyFeed();
+                return RefreshIndicator(
+                  onRefresh: () async => setState(() {}),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.only(top: 8, bottom: 20),
+                    itemCount: rows.length,
+                    itemBuilder: (context, i) => PostCard(post: rows[i]),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      );
+}
