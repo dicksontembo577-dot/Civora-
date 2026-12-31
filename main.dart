@@ -1227,3 +1227,130 @@ class DiscoverScreen extends StatelessWidget {
         ],
       );
 }
+
+class EmptyFeed extends StatelessWidget {
+  const EmptyFeed({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(26),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const _BrandMark(size: 66),
+              const SizedBox(height: 18),
+              Text(
+                'Your feed starts here',
+                style: GoogleFonts.manrope(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 20,
+                ),
+              ),
+              const SizedBox(height: 7),
+              const Text(
+                'Share an idea or explore communities to find your people.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: pwMuted, height: 1.5),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: () => openPage(context, const DiscoverScreen()),
+                child: const Text('Explore PlixWave'),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class PostCard extends StatelessWidget {
+  final Map<String, dynamic> post;
+  const PostCard({super.key, required this.post});
+
+  @override
+  Widget build(BuildContext context) => Card(
+        margin: const EdgeInsets.fromLTRB(12, 5, 12, 10),
+        child: Padding(
+          padding: const EdgeInsets.all(15),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const CircleAvatar(
+                    backgroundColor: pwElevated,
+                    child: Icon(Icons.person_outline, color: pwTeal),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'PLIXWAVE MEMBER',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: pwBlue.withValues(alpha: 0.13),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      (post['post_type'] ?? 'discussion')
+                          .toString()
+                          .toUpperCase(),
+                      style: const TextStyle(
+                        color: Color(0xff8db4ff),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 15),
+              Text(
+                (post['content'] ?? '').toString(),
+                style: const TextStyle(fontSize: 15, height: 1.55),
+              ),
+              const SizedBox(height: 12),
+              const Divider(),
+              Wrap(
+                spacing: 5,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => msg(
+                      context,
+                      'Reactions will be connected in the next backend stage.',
+                    ),
+                    icon: const Icon(Icons.favorite_border, size: 18),
+                    label: const Text('Like'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => openPage(
+                      context,
+                      CommentsScreen(postId: post['id'].toString()),
+                    ),
+                    icon: const Icon(Icons.mode_comment_outlined, size: 18),
+                    label: const Text('Comment'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () =>
+                        msg(context, 'Post link sharing is coming soon.'),
+                    icon: const Icon(Icons.share_outlined, size: 18),
+                    label: const Text('Share'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+}
