@@ -1354,3 +1354,120 @@ class PostCard extends StatelessWidget {
         ),
       );
 }
+
+class CommunitiesScreen extends StatelessWidget {
+  const CommunitiesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
+        future: supa
+            .from('communities')
+            .select('id,name,description,created_at')
+            .order('created_at', ascending: false),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(color: pwTeal),
+            );
+          }
+          if (snapshot.hasError) return waitOrError(snapshot);
+          final communities = snapshot.data ?? [];
+          return ListView(
+            children: [
+              sectionTitle(
+                'Communities',
+                subtitle: 'Find people around shared interests.',
+              ),
+              if (communities.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text(
+                    'No communities yet. Community creation will be enabled after the schema setup.',
+                    style: TextStyle(color: pwMuted),
+                  ),
+                ),
+              ...communities.map(
+                (community) => Card(
+                  margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      backgroundColor: pwElevated,
+                      child: Icon(Icons.groups_rounded, color: pwTeal),
+                    ),
+                    title: Text(
+                      community['name']?.toString() ?? 'Community',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    subtitle: Text(
+                      community['description']?.toString() ?? '',
+                    ),
+                    onTap: () => openPage(
+                      context,
+                      DetailScreen(
+                        title: community['name']?.toString() ?? 'Community',
+                        description:
+                            community['description']?.toString() ?? 'Community space',
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+}
+
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = supa.auth.currentUser;
+    return ListView(
+      children: [
+        sectionTitle('Your profile', subtitle: 'Your identity on PlixWave.'),
+        const SizedBox(height: 8),
+        const Center(
+          child: CircleAvatar(
+            radius: 45,
+            backgroundColor: pwElevated,
+            child: Icon(Icons.person_rounded, size: 45, color: pwTeal),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Center(
+          child: Text(
+            user?.email ?? 'Member',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Card(
+          margin: const EdgeInsets.symmetric(horizontal: 12),
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.edit_outlined, color: pwTeal),
+                title: const Text('Edit profile'),
+                onTap: () => openPage(context, const EditProfileScreen()),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.bookmark_border, color: pwTeal),
+                title: const Text('Knowledge Vault'),
+                onTap: () => openPage(context, const VaultScreen()),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.settings_outlined, color: pwTeal),
+                title: const Text('Settings & security'),
+                onTap: () => openPage(context, const SettingsScreen()),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
