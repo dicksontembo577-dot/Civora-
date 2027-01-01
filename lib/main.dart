@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'core/app_theme.dart';
 
 const supabaseUrl = 'https://pqqzgtuvesgaqhhirwry.supabase.co';
 const supabasePublishableKey = 'sb_publishable_bejARWDYnmpk8jIwCEUDog_MDhP6cKi';
@@ -30,22 +31,13 @@ class PlixWaveApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: pwBlue,
-        brightness: Brightness.dark,
-      ).copyWith(
+    final appTheme = AppTheme.darkTheme;
+    final base = appTheme.copyWith(
+      colorScheme: appTheme.colorScheme.copyWith(
         primary: pwBlue,
         secondary: pwTeal,
         surface: pwSurface,
         onSurface: pwText,
-      ),
-      scaffoldBackgroundColor: pwBackground,
-      textTheme: GoogleFonts.manropeTextTheme(ThemeData.dark().textTheme).apply(
-        bodyColor: pwText,
-        displayColor: pwText,
       ),
     );
 
@@ -224,8 +216,7 @@ class _LaunchGateState extends State<LaunchGate> {
 
 class _WaveBackdrop extends StatelessWidget {
   const _WaveBackdrop();
-
-  @override
+    @override
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
@@ -395,7 +386,7 @@ class WelcomeScreen extends StatelessWidget {
                         'A world of ideas,\\npeople and possibilities.',
                         style: GoogleFonts.manrope(
                           fontSize: 36,
-                          height: 1.16,
+                                                    height: 1.16,
                           fontWeight: FontWeight.w900,
                           letterSpacing: -1.4,
                         ),
@@ -583,8 +574,7 @@ class _AuthScreenState extends State<AuthScreen> {
             'full_name': '',
           });
         }
-
-        if (mounted && res.session == null) {
+                if (mounted && res.session == null) {
           setState(() {
             error =
                 'Your account has been created. Check your email for the verification link, then return here to sign in.';
@@ -769,8 +759,7 @@ onPressed: busy
         msg(context, 'Sign-in button tapped.');
         submit();
       },
-                    
-                        child: Text(
+                                                child: Text(
                           busy
                               ? 'Please wait…'
                               : signup
@@ -983,8 +972,7 @@ class _HomeScreenState extends State<HomeScreen> {
       .select('id,author_id,community_id,content,post_type,created_at')
       .order('created_at', ascending: false)
       .limit(50);
-
-  @override
+    @override
   Widget build(BuildContext context) => Column(
         children: [
           Padding(
@@ -1165,8 +1153,7 @@ class DiscoverScreen extends StatelessWidget {
     ('Science', 'Research and discoveries', Icons.science),
     ('Creativity', 'Art, design and expression', Icons.palette),
   ];
-
-  @override
+    @override
   Widget build(BuildContext context) => ListView(
         children: [
           sectionTitle(
@@ -1363,8 +1350,7 @@ class PostCard extends StatelessWidget {
 
 class CommunitiesScreen extends StatelessWidget {
   const CommunitiesScreen({super.key});
-
-  @override
+    @override
   Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
         future: supa
             .from('communities')
@@ -1577,8 +1563,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     bio.dispose();
     super.dispose();
   }
-
-  Future<void> load() async {
+    Future<void> load() async {
     try {
       final profile = await supa
           .from('profiles')
@@ -1787,8 +1772,7 @@ class NotificationsScreen extends StatelessWidget {
 
 class MessagesScreen extends StatelessWidget {
   const MessagesScreen({super.key});
-
-  @override
+    @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Messages')),
         body: const Center(
